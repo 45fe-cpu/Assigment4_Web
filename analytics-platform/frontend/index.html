@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Analytics Platform</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; max-width: 980px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    label { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
+    input, select, button { padding: 10px; font-size: 14px; }
+    button { cursor: pointer; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 12px; margin-top: 12px; }
+    .error { color: #b00020; }
+    .metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .metric { background: #f7f7f7; border-radius: 10px; padding: 10px; }
+    canvas { background: #fff; }
+  </style>
+</head>
+<body>
+  <h2>Analytical Platform (Node + Mongo)</h2>
+
+  <div class="row">
+    <label>
+      Field
+      <select id="field">
+        <option value="field1">field1</option>
+        <option value="field2">field2</option>
+        <option value="field3">field3</option>
+      </select>
+    </label>
+
+    <label>
+      Start date (YYYY-MM-DD)
+      <input id="start" placeholder="2025-01-01" />
+    </label>
+
+    <label>
+      End date (YYYY-MM-DD)
+      <input id="end" placeholder="2025-01-05" />
+    </label>
+
+    <label style="justify-content:flex-end;">
+      <span>&nbsp;</span>
+      <button id="loadBtn">Load</button>
+    </label>
+  </div>
+
+  <div id="msg" class="error"></div>
+
+  <div class="card">
+    <canvas id="chart" height="90"></canvas>
+  </div>
+
+  <div class="card">
+    <h3>Metrics</h3>
+    <div class="metrics">
+      <div class="metric"><b>avg</b><div id="avg">—</div></div>
+      <div class="metric"><b>min</b><div id="min">—</div></div>
+      <div class="metric"><b>max</b><div id="max">—</div></div>
+      <div class="metric"><b>stdDev</b><div id="stdDev">—</div></div>
+      <div class="metric"><b>count</b><div id="count">—</div></div>
+    </div>
+  </div>
+
+  <script>
+    const API = "http://localhost:3001";
+    const msg = document.getElementById("msg");
+    const fieldEl = document.getElementById("field");
+    const startEl = document.getElementById("start");
+    const endEl = document.getElementById("end");
+
+    const avgEl = document.getElementById("avg");
+    const minEl = document.getElementById("min");
+    const maxEl = document.getElementById("max");
+    const stdDevEl = document.getElementById("stdDev");
+    const countEl = document.getElementById("count");
+
+    let chart;
+
+    function setError(text) {
+      msg.textContent = text || "";
+    }
+
+    async function fetchJSON(url) {
+      const r = await fetch(url);
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    function renderChart(labels, values, field) {
+      const ctx = document.getElementById("chart");
+      if (chart) chart.destroy();
+
+      chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label: field,
+            data: values
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            x: { title: { display: true, text: "timestamp" } },
+            y: { title: { display: true, text: field } }
+          }
+        }
+      });
+    }
+
+    async function load() {
+      try {
+        setError("");
+        const field = fieldEl.value;
+        const start = startEl.value.trim();
+        const end = endEl.value.trim();
+
+        const qs = new URLSearchParams({ field });
+        if (start) qs.set("start_date", start);
+        if (end) qs.set("end_date", end);
+
+        const series = await fetchJSON(`${API}/api/measurements?${qs.toString()}`);
+        const metrics = await fetchJSON(`${API}/api/measurements/metrics?${qs.toString()}`);
+
+        const labels = series.map(x => new Date(x.timestamp).toLocaleString());
+        const values = series.map(x => x[field]);
+
+        renderChart(labels, values, field);
+
+        avgEl.textContent = metrics.avg;
+        minEl.textContent = metrics.min;
+        maxEl.textContent = metrics.max;
+        stdDevEl.textContent = metrics.stdDev;
+        countEl.textContent = metrics.count;
+
+      } catch (e) {
+        setError(e.message);
+      }
+    }
+
+    document.getElementById("loadBtn").addEventListener("click", load);
+  </script>
+</body>
+</html>

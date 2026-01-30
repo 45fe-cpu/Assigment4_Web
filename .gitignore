@@ -1,0 +1,22 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Env
+.env
+
+# macOS
+.DS_Store
+
+# Builds
+dist/
+build/
+
+# Logs
+logs/
+*.log
+
+# Coverage
+coverage/
